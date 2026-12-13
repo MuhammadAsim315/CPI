@@ -9,5 +9,7 @@ __pycache__/
 .ruff_cache/
 # runtime data (uploaded documents, local DB, embedded Qdrant)
 backend/data/
+# documentation
+docs/
 # office temp files
 ~$*
