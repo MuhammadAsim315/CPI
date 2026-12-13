@@ -11,6 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.container import Container
 from app.core.errors import ForbiddenError, UnauthorizedError
+from app.core.internal_key import TRUSTED_CLIENT_IP
 from app.core.security import Principal, decode_access_token
 from app.db.session import get_session
 from app.models.tenant import RevokedToken, User
@@ -79,5 +80,9 @@ DocumentServiceDep = Annotated[DocumentService, Depends(get_document_service)]
 
 
 def client_ip(request: Request) -> str | None:
+    # Visitor IP forwarded by the web portal, trusted only after the internal-key check passed.
+    trusted = request.scope.get("state", {}).get(TRUSTED_CLIENT_IP)
+    if trusted:
+        return trusted
     # Behind a reverse proxy, run uvicorn with --proxy-headers so this is the real client IP.
     return request.client.host if request.client else None

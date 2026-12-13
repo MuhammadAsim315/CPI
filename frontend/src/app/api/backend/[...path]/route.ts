@@ -1,7 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 
-import { forwardedFor, sameOrigin } from "@/lib/csrf";
-import { API_PREFIX, BACKEND_URL, getToken } from "@/lib/server";
+import { sameOrigin } from "@/lib/csrf";
+import { API_PREFIX, BACKEND_URL, gatewayHeaders, getToken } from "@/lib/server";
+
+// Serverless platforms cap request bodies (Vercel: 4.5 MB). Reject larger uploads with a clear
+// JSON error instead of the platform's generic one. 0 = no limit (local / Docker).
+const MAX_BODY_BYTES = Number(process.env.PROXY_MAX_BODY_MB ?? (process.env.VERCEL ? "4.4" : "0")) * 1024 * 1024;
 
 /**
  * Backend-for-frontend proxy: /api/backend/<path> -> FastAPI /api/v1/<path>.
@@ -17,13 +21,20 @@ async function proxy(req: NextRequest, ctx: { params: Promise<{ path: string[] }
   if (req.method !== "GET" && req.method !== "HEAD" && !sameOrigin(req)) {
     return NextResponse.json({ error: { code: "bad_origin", message: "Cross-site request rejected" } }, { status: 403 });
   }
+  if (MAX_BODY_BYTES && Number(req.headers.get("content-length") ?? 0) > MAX_BODY_BYTES) {
+    const mb = (MAX_BODY_BYTES / 1024 / 1024).toFixed(1);
+    return NextResponse.json(
+      { error: { code: "payload_too_large", message: `Files larger than ${mb} MB cannot be uploaded on this deployment.` } },
+      { status: 413 },
+    );
+  }
   const token = await getToken();
   if (!token) {
     return NextResponse.json({ error: { code: "unauthorized", message: "Please log in" } }, { status: 401 });
   }
 
   const target = `${BACKEND_URL}${API_PREFIX}/${path.map(encodeURIComponent).join("/")}${req.nextUrl.search}`;
-  const headers: Record<string, string> = { Authorization: `Bearer ${token}`, ...forwardedFor(req) };
+  const headers: Record<string, string> = { Authorization: `Bearer ${token}`, ...gatewayHeaders(req) };
   for (const h of ["content-type", "content-length", "accept"]) {
     const v = req.headers.get(h);
     if (v) headers[h] = v;

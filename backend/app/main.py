@@ -19,6 +19,7 @@ from app.api.routes import auth, documents, health
 from app.container import Container, build_container
 from app.core.config import Settings, get_settings
 from app.core.errors import register_exception_handlers
+from app.core.internal_key import InternalKeyMiddleware
 from app.core.logging import configure_logging
 from app.core.middleware import RequestContextMiddleware
 from app.core.upload_limit import MaxBodySizeMiddleware
@@ -69,6 +70,12 @@ def create_app(settings: Settings | None = None, container: Container | None = N
     # CORS -> request context / security headers -> body-size guard -> routes.
     # CORS is outermost so even early 413 rejections carry CORS headers for the browser.
     app.add_middleware(MaxBodySizeMiddleware, max_bytes=settings.max_upload_bytes + 1024 * 1024)
+    if settings.internal_api_key is not None:  # API published on a public URL (tunnel) -> portal-only access
+        app.add_middleware(
+            InternalKeyMiddleware,
+            key=settings.internal_api_key.get_secret_value(),
+            protected_prefix=settings.api_prefix,
+        )
     app.add_middleware(RequestContextMiddleware)
     app.add_middleware(
         CORSMiddleware,

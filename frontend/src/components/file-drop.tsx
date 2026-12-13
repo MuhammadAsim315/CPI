@@ -5,7 +5,9 @@ import { useRef, useState, type DragEvent } from "react";
 import { cn } from "@/components/ui";
 import { formatBytes } from "@/lib/api";
 
-export const MAX_UPLOAD_MB = 25; // must match backend MAX_UPLOAD_MB (the backend is authoritative)
+// Shown and checked in the browser for instant feedback; the backend is authoritative.
+// On Vercel set NEXT_PUBLIC_MAX_UPLOAD_MB=4 (serverless request bodies are capped at 4.5 MB).
+export const MAX_UPLOAD_MB = Number(process.env.NEXT_PUBLIC_MAX_UPLOAD_MB ?? 25);
 
 /** Quick client-side checks for instant feedback. The server re-validates everything. */
 export async function checkPdf(file: File): Promise<string | null> {

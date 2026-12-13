@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 
-import { sameOrigin, forwardedFor } from "@/lib/csrf";
-import { API_PREFIX, BACKEND_URL, SESSION_COOKIE, cookieOptions, getToken } from "@/lib/server";
+import { sameOrigin } from "@/lib/csrf";
+import { API_PREFIX, BACKEND_URL, SESSION_COOKIE, cookieOptions, gatewayHeaders, getToken } from "@/lib/server";
 import type { TokenOut } from "@/lib/types";
 
 const TOKEN_ACTIONS = new Set(["login", "signup", "signup-organization"]);
@@ -23,7 +23,7 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ action: st
       // Revoke server-side too, so a copied token is useless after logout.
       await fetch(`${BACKEND_URL}${API_PREFIX}/auth/logout`, {
         method: "POST",
-        headers: { Authorization: `Bearer ${token}`, ...forwardedFor(req) },
+        headers: { Authorization: `Bearer ${token}`, ...gatewayHeaders(req) },
       }).catch(() => undefined);
     }
     const res = NextResponse.json({ ok: true });
@@ -39,7 +39,7 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ action: st
   try {
     backend = await fetch(`${BACKEND_URL}${API_PREFIX}/auth/${action}`, {
       method: "POST",
-      headers: { "Content-Type": "application/json", ...forwardedFor(req) },
+      headers: { "Content-Type": "application/json", ...gatewayHeaders(req) },
       body: await req.text(),
     });
   } catch {

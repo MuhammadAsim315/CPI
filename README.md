@@ -21,3 +21,9 @@ cd frontend; npm install; copy .env.example .env.local; npm run dev
 ```
 
 Open http://localhost:3000 → **Get started** → create your organisation → upload a policy PDF.
+
+## Deploying the website on Vercel
+
+Vercel hosts only the website (`frontend/`, set **Root Directory = `frontend`**). The backend keeps running on the laptop behind an HTTPS tunnel.
+Vercel environment variables: `BACKEND_URL` (tunnel URL), `BACKEND_API_KEY` (= `INTERNAL_API_KEY` in `backend/.env`), `NEXT_PUBLIC_MAX_UPLOAD_MB=4`.
+Full step-by-step guide: `docs/DEPLOY_VERCEL.md`.

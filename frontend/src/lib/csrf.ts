@@ -14,8 +14,3 @@ export function sameOrigin(req: NextRequest): boolean {
     return false;
   }
 }
-
-export function forwardedFor(req: NextRequest): Record<string, string> {
-  const xff = req.headers.get("x-forwarded-for");
-  return xff ? { "X-Forwarded-For": xff } : {};
-}

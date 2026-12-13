@@ -63,6 +63,10 @@ class Settings(BaseSettings):
     login_rate_limit_per_minute: int = 10
     # Fernet key (urlsafe base64, 32 bytes) used to encrypt original files at rest.
     file_encryption_key: SecretStr | None = None
+    # Shared secret between the web portal server (e.g. on Vercel) and this API. When set, every
+    # /api/v1 request must carry it in X-Internal-Key, so a publicly reachable API URL (tunnel)
+    # cannot be called directly from the internet. Generate: python -c "import secrets;print(secrets.token_urlsafe(32))"
+    internal_api_key: SecretStr | None = None
 
     # ---------------------------------------------------------- upload rules
     storage_dir: Path = Path("./data/storage")
@@ -103,7 +107,7 @@ class Settings(BaseSettings):
             return [o.strip() for o in v.split(",") if o.strip()]
         return v
 
-    @field_validator("file_encryption_key", "qdrant_api_key", "qdrant_url", "qdrant_path", mode="before")
+    @field_validator("file_encryption_key", "qdrant_api_key", "qdrant_url", "qdrant_path", "internal_api_key", mode="before")
     @classmethod
     def _empty_is_none(cls, v: object) -> object:
         return None if isinstance(v, str) and not v.strip() else v
@@ -114,6 +118,13 @@ class Settings(BaseSettings):
         raw = v.get_secret_value() if isinstance(v, SecretStr) else v
         if not raw or len(str(raw)) < 32:
             raise ValueError("JWT_SECRET must be at least 32 characters")
+        return v
+
+    @field_validator("internal_api_key")
+    @classmethod
+    def _internal_key_strength(cls, v: SecretStr | None) -> SecretStr | None:
+        if v is not None and len(v.get_secret_value()) < 24:
+            raise ValueError("INTERNAL_API_KEY must be at least 24 characters")
         return v
 
     @field_validator("file_encryption_key")

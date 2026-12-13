@@ -20,7 +20,8 @@ const csp = [
 const nextConfig: NextConfig = {
   poweredByHeader: false,
   reactStrictMode: true,
-  output: "standalone", // small self-contained server for the Docker image
+  // Self-contained server for the Docker image; Vercel uses its own build output.
+  output: process.env.VERCEL ? undefined : "standalone",
   async headers() {
     return [
       {

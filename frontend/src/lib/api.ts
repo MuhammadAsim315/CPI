@@ -17,6 +17,8 @@ type ErrorBody = { error?: { code?: string; message?: string; details?: { loc?: 
 export function errorMessage(body: ErrorBody, status: number): ApiError {
   const err = body?.error;
   let message = err?.message ?? `Request failed (${status})`;
+  if (!err && status === 413) message = "The file is too large for this server.";
+  if (!err && (status === 502 || status === 503 || status === 504)) message = "The server is unavailable. Please try again shortly.";
   if (err?.code === "validation_error" && Array.isArray(err.details) && err.details.length) {
     message = err.details
       .map((d) => {
