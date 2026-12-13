@@ -1,0 +1,26 @@
+[project]
+name = "cpi-ingestion"
+version = "1.0.0"
+description = "Corporate Policy Intelligence - Module (ii) Document Management and Ingestion"
+requires-python = ">=3.12"
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+testpaths = ["tests"]
+markers = [
+    "nlp: uses the real Presidio/spaCy models (slower)",
+    "model: downloads/uses the real sentence-transformers model (slow, needs internet on first run)",
+]
+filterwarnings = [
+    "ignore::DeprecationWarning",
+    "ignore::UserWarning:qdrant_client.*",
+]
+
+[tool.ruff]
+line-length = 120
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "S", "ASYNC"]
+ignore = ["S101"]

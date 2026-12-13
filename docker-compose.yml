@@ -1,0 +1,100 @@
+# Corporate Policy Intelligence - local / on-premise stack for Module (ii)
+#
+#   cp backend/.env.example backend/.env   (then set real secrets)
+#   docker compose up -d --build
+#   docker compose run --rm api alembic upgrade head
+#   docker compose run --rm api python -m scripts.seed_dev
+#
+# Only the web portal port (3000) is published. The browser talks to the Next.js
+# server, which forwards API calls to the backend on the internal network.
+# PostgreSQL, Qdrant and the API are not reachable from outside (defence in depth).
+# Put a TLS reverse proxy (nginx/Caddy) in front of port 3000 in production.
+
+name: cpi
+
+services:
+  postgres:
+    image: postgres:16.4-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: cpi
+      POSTGRES_USER: cpi
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-cpi-dev-password}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U cpi -d cpi"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    networks: [internal]
+
+  qdrant:
+    image: qdrant/qdrant:v1.15.1
+    restart: unless-stopped
+    environment:
+      QDRANT__SERVICE__API_KEY: ${QDRANT_API_KEY:-dev-qdrant-key-change-me}
+    volumes:
+      - qdrantdata:/qdrant/storage
+    networks: [internal]
+
+  api:
+    build: ./backend
+    restart: unless-stopped
+    env_file: ./backend/.env
+    environment:
+      DATABASE_URL: postgresql+asyncpg://cpi:${POSTGRES_PASSWORD:-cpi-dev-password}@postgres:5432/cpi
+      QDRANT_URL: http://qdrant:6333
+      QDRANT_API_KEY: ${QDRANT_API_KEY:-dev-qdrant-key-change-me}
+      RUN_WORKER_IN_PROCESS: "false"
+    volumes:
+      - filestore:/data/storage
+    # API is internal-only. For Swagger during development, uncomment:
+    # ports: ["8000:8000"]
+    depends_on:
+      postgres: { condition: service_healthy }
+      qdrant: { condition: service_started }
+    networks: [internal]
+
+  worker:
+    build: ./backend
+    restart: unless-stopped
+    command: ["python", "-m", "app.worker"]
+    env_file: ./backend/.env
+    environment:
+      DATABASE_URL: postgresql+asyncpg://cpi:${POSTGRES_PASSWORD:-cpi-dev-password}@postgres:5432/cpi
+      QDRANT_URL: http://qdrant:6333
+      QDRANT_API_KEY: ${QDRANT_API_KEY:-dev-qdrant-key-change-me}
+    volumes:
+      - filestore:/data/storage
+    depends_on:
+      postgres: { condition: service_healthy }
+      qdrant: { condition: service_started }
+    healthcheck:
+      disable: true
+    # Scale embedding throughput independently of the API:
+    #   docker compose up -d --scale worker=3
+    deploy:
+      resources:
+        limits:
+          memory: 3g
+    networks: [internal]
+
+  web:
+    build: ./frontend
+    restart: unless-stopped
+    environment:
+      BACKEND_URL: http://api:8000
+    ports:
+      - "3000:3000"
+    depends_on:
+      api: { condition: service_healthy }
+    networks: [internal]
+
+volumes:
+  pgdata:
+  qdrantdata:
+  filestore:
+
+networks:
+  internal:
